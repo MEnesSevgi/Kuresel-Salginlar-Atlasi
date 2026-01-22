@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+
+  <head>
+    <meta charset="UTF-8">
+    <title>Küresel Salgınlar Atlası</title>
+    
+
+  </head>
+    
+  <body>
+  <!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Küresel Salgınlar Atlası</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        :root { 
+            --bio-hazard: #2c3e50; --virus-green: #27ae60; --alert-red: #c0392b; --parchment: #f4f1ea;
+            --font-main: 'Verdana', sans-serif;
+        }
+        body { margin: 0; display: flex; height: 100vh; flex-direction: row; font-family: var(--font-main); background: var(--parchment); }
+        #map { flex: 1; height: 100%; z-index: 1; filter: saturate(0.8) sepia(0.2); }
+        #info-panel { width: 450px; background: white; display: flex; flex-direction: column; box-shadow: -5px 0 15px rgba(0,0,0,0.3); z-index: 1000; }
+        .header { background: var(--bio-hazard); color: #ecf0f1; padding: 20px; text-align: center; border-bottom: 4px solid var(--alert-red); }
+        .header h1 { margin: 0; font-size: 18px; letter-spacing: 1px; text-transform: uppercase; }
+        .search-area { padding: 15px; border-bottom: 1px solid #ddd; background: #eee; }
+        select { width: 100%; padding: 12px; border: 2px solid var(--bio-hazard); border-radius: 4px; cursor: pointer; }
+        #wiki-content { padding: 25px; overflow-y: auto; flex: 1; }
+        .title-container { border-bottom: 2px solid var(--alert-red); padding-bottom: 10px; margin-bottom: 15px; }
+        #wiki-title { margin: 0; color: var(--alert-red); font-size: 22px; }
+        .lang-indicator { font-size: 11px; color: #7f8c8d; font-weight: bold; margin-top: 5px; }
+        .impact-box { background: #fdf2f2; border-left: 5px solid var(--alert-red); padding: 15px; margin-bottom: 20px; font-style: italic; font-size: 14px; color: #333; }
+        #wiki-img { width: 100%; display: none; margin-bottom: 15px; border-radius: 8px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+        #wiki-text { line-height: 1.6; color: #2c3e50; font-size: 15px; text-align: justify; }
+        .source-link { display: inline-block; margin-top: 20px; padding: 10px 20px; background: var(--bio-hazard); color: white; text-decoration: none; border-radius: 4px; font-size: 12px; }
+        .loader { font-size: 12px; color: var(--alert-red); font-weight: bold; display: none; margin-bottom: 10px; }
+        .custom-marker { background-color: var(--alert-red); border: 2px solid white; border-radius: 50%; box-shadow: 0 0 10px rgba(192, 57, 43, 0.5); }
+        .selected-marker { background-color: #000 !important; transform: scale(1.5); }
+        @media (max-width: 768px) { body { flex-direction: column; } #map { height: 40vh; } #info-panel { width: 100%; height: 60vh; } }
+    </style>
+</head>
+<body>
+
+<div id="map"></div>
+<div id="info-panel">
+    <div class="header"><h1>Küresel Salgınlar Atlası</h1></div>
+    <div class="search-area"><select id="newsSelect"><option value="">Bir Salgın Seçin</option></select></div>
+    <div id="wiki-content">
+        <div class="title-container">
+            <div>
+                <h2 id="wiki-title">Tarihi Keşfedin</h2>
+                <div id="lang-info" class="lang-indicator"></div>
+            </div>
+        </div>
+        <div id="loader" class="loader">Tıbbi kayıtlar çevriliyor...</div>
+        <div id="impact-container"></div>
+        <img id="wiki-img" src="">
+        <div id="wiki-text">Haritadaki noktalara tıklayarak salgınların çıkış noktalarını ve tarihlerini inceleyin.</div>
+        <a id="wiki-link" href="#" target="_blank" class="source-link" style="display:none;">DETAYLI KAYNAK</a>
+    </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    const diseaseData = [
+      // --- ANTİK VE ORTAÇAĞ (Patlama Odaklı) ---
+      { 
+    year: "M.Ö. 2000", 
+    name: "Cüzzam (Lepra)", 
+    lat: 25.00, 
+    lng: 77.00, 
+    wiki: "Lepra", 
+    impact: "İnsanlık tarihinin bilinen en eski hastalıklarından biri; ilk kez Antik Hindistan ve Mısır kayıtlarında rastlanan, toplumsal dışlanmaya neden olan enfeksiyon." 
+},
+    { year: "M.Ö. 430", name: "Atina Vebası", lat: 37.98, lng: 23.72, wiki: "Plague_of_Athens", impact: "Peloponez Savaşı sırasında Atina'da patlak veren ve antik dünyayı sarsan gizemli salgın." },
+    { year: 165, name: "Antoninus Vebası", lat: 41.90, lng: 12.49, wiki: "Antonine_Plague", impact: "Roma ordusuyla Mezopotamya'dan dönen ve imparatorluk genelinde 5 milyon kişiyi öldüren patlama." },
+    { year: 541, name: "Justinianos Vebası", lat: 41.00, lng: 28.97, wiki: "Plague_of_Justinian", impact: "Mısır üzerinden gelen ve Konstantinopolis'te (İstanbul) zirveye ulaşarak Avrupa nüfusunu kıran ilk büyük veba." },
+  
+  { 
+        year: 1347, 
+        name: "Kara Ölüm (Kefe Kuşatması)", 
+        lat: 45.03, 
+        lng: 34.78, 
+        wiki: "Black_Death", 
+        impact: "Tarihin ilk biyolojik savaşı: Moğolların vebalı cesetleri Kefe surlarından mancınıkla atmasıyla başlayan ve Avrupa'yı yok eden salgının başlangıç noktası." 
+    },
+      
+    { year: 1520, name: "Çiçek Hastalığı (Meksika)", lat: 19.43, lng: -99.13, wiki: "Smallpox", impact: "İspanyol fatihlerle Tenochtitlan'a giren ve Aztek medeniyetini çökerten virüs patlaması." },
+    { year: 1665, name: "Büyük Londra Vebası", lat: 51.50, lng: -0.12, wiki: "Great_Plague_of_London", impact: "Londra'da patlak veren, şehri boşaltan ve modern karantina yöntemlerinin tartışıldığı büyük salgın." },
+
+    // --- MODERN DÖNEM (Patlama Odaklı) ---
+      { 
+            year: 1812, 
+            name: "Tifo Salgını (Napolyon Seferi)", 
+            lat: 54.00, 
+            lng: 27.00, 
+            wiki: "Typhus", 
+            impact: "Napolyon'un ordusunu Rusya seferinde kıran; savaş tarihini ve Avrupa siyasi haritasını kökten değiştiren tifo patlaması." 
+        },
+    { year: 1817, name: "Birinci Kolera Pandemisi", lat: 22.57, lng: 88.36, wiki: "Cholera_outbreak", impact: "Hindistan'daki Ganj Deltası'ndan patlak verip ticari yollarla tüm dünyaya yayılan ilk kolera dalgası." },
+    { year: 1881, name: "Sarı Humma (Panama)", lat: 8.98, lng: -79.51, wiki: "Yellow_fever", impact: "Panama Kanalı inşaatında binlerce işçiyi öldüren ve projeyi durduran büyük tropikal salgın." },
+     { 
+    year: 1889, 
+    name: "Rus Gribi (Buhara Patlaması)", 
+    lat: 39.77, 
+    lng: 64.42, 
+    wiki: "1889–1890_pandemic", 
+    impact: "Özbekistan'ın Buhara şehrinde patlak verip demiryolları sayesinde 4 ayda tüm dünyaya yayılan, modern çağın ilk 'hızlı' pandemisi." 
+},
+    { year: 1918, name: "İspanyol Gribi (İlk Patlama)", lat: 39.11, lng: -96.63, wiki: "Spanish_flu", impact: "İsmini İspanya'dan alsa da, ilk büyük patlaması Kansas'taki askeri kamplarda (ABD) görülen virüs felaketi." },
+    { year: 1937, name: "Batı Nil Virüsü", lat: 3.03, lng: 30.90, wiki: "West_Nile_virus", impact: "Uganda'da patlak veren ve 20. yüzyıl sonunda küresel bir yayılım gösteren viral hastalık." },
+    { year: 1968, name: "Hong Kong Gribi", lat: 22.31, lng: 114.16, wiki: "Hong_Kong_flu", impact: "Hong Kong'da patlayıp uçak seyahatleriyle hızla tüm dünyaya yayılan 1 milyon ölümlü pandemi." },
+    { year: 1976, name: "Ebola (Zaire)", lat: 3.48, lng: 23.63, wiki: "Ebola_virus_disease", impact: "Kongo'nun Ebola Nehri yakınlarındaki Yambuku köyünde patlak veren ilk büyük salgın." },
+    { year: 1981, name: "HIV/AIDS (Kinşasa)", lat: -4.32, lng: 15.32, wiki: "HIV/AIDS", impact: "1920'lerde Kinşasa'da patladığı genetik olarak kanıtlanan ve 1980'lerde küresel krize dönen pandemi." },
+    { year: 1997, name: "Kuş Gribi (H5N1)", lat: 22.39, lng: 114.10, wiki: "Global_spread_of_H5N1", impact: "Hong Kong'da canlı hayvan pazarlarında patlak veren, hayvandan insana geçişin modern kanıtı." },
+    { year: 2003, name: "SARS", lat: 23.12, lng: 113.26, wiki: "SARS", impact: "Güney Çin'de (Guangdong) patlak veren ve modern dünyanın ilk büyük koronavirüs alarmı." },
+    { year: 2009, name: "Domuz Gribi (Meksika)", lat: 19.31, lng: -98.88, wiki: "2009_swine_flu_pandemic", impact: "Meksika'nın Veracruz eyaletinde patlak verip hızla küresel pandemiye dönüşen H1N1 virüsü." },
+    { year: 2012, name: "MERS", lat: 21.48, lng: 39.19, wiki: "MERS", impact: "Suudi Arabistan'ın Cidde şehrinde patlak veren ve develerle yayılan koronavirüs salgını." },
+    { year: 2015, name: "Zika Virüsü (Brezilya)", lat: -14.23, lng: -51.92, wiki: "Zika_virus", impact: "Brezilya'da patlak veren ve yenidoğanlarda görülen komplikasyonlarla küresel acil durum ilan edilen salgın." },
+    { year: 2019, name: "COVID-19", lat: 30.59, lng: 114.30, wiki: "COVID-19_pandemic", impact: "Wuhan'da patlak veren, tüm dünyayı karantinaya sokan modern tarihin en büyük pandemisi." },
+    { year: 2022, name: "Mpox (Maymun Çiçeği)", lat: 9.08, lng: 8.67, wiki: "Mpox", impact: "Nijerya'da patlak verip Avrupa ve Amerika'ya yayılan zoonotik virüs kriçis." }
+    ];
+
+    const map = L.map('map').setView([20, 0], 2);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png').addTo(map);
+
+    const markers = {};
+    const select = document.getElementById('newsSelect');
+    const languages = ['tr', 'en', 'de', 'fr', 'ru', 'es']; 
+
+    diseaseData.forEach(item => {
+        const marker = L.divIcon({ className: 'custom-marker', iconSize: [12, 12] });
+        const m = L.marker([item.lat, item.lng], { icon: marker }).addTo(map);
+        markers[item.name] = m;
+        const opt = document.createElement('option');
+        opt.value = item.name; opt.textContent = `${item.year} - ${item.name}`;
+        select.appendChild(opt);
+        m.on('click', () => showDetails(item));
+    });
+
+    async function translateText(text, sourceLang) {
+        if (sourceLang === 'tr') return text;
+        try {
+            const res = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=${sourceLang}&tl=tr&dt=t&q=${encodeURI(text)}`);
+            const data = await res.json();
+            return data[0].map(x => x[0]).join('');
+        } catch (e) { return text; }
+    }
+
+    async function showDetails(item) {
+        Object.values(markers).forEach(m => L.DomUtil.removeClass(m._icon, 'selected-marker'));
+        L.DomUtil.addClass(markers[item.name]._icon, 'selected-marker');
+
+        document.getElementById('wiki-title').textContent = item.name;
+        document.getElementById('impact-container').innerHTML = `<div class="impact-box"><b>ETKİSİ:</b> ${item.impact}</div>`;
+        document.getElementById('wiki-text').textContent = "Arşivler taranıyor...";
+        document.getElementById('loader').style.display = 'none';
+
+        let foundData = null;
+        let foundLang = "";
+
+        for (const lang of languages) {
+            try {
+                const response = await fetch(`https://${lang}.wikipedia.org/api/rest_v1/page/summary/${item.wiki}`);
+                if (response.ok) {
+                    foundData = await response.json();
+                    foundLang = lang;
+                    break;
+                }
+            } catch (e) { continue; }
+        }
+
+        if (foundData) {
+            if (foundLang !== 'tr') {
+                document.getElementById('loader').style.display = 'block';
+                const translated = await translateText(foundData.extract, foundLang);
+                document.getElementById('wiki-text').textContent = translated;
+                document.getElementById('loader').style.display = 'none';
+            } else {
+                document.getElementById('wiki-text').textContent = foundData.extract;
+            }
+
+            document.getElementById('lang-info').textContent = `Kaynak: ${foundLang.toUpperCase()} Wikipedia (Türkçeye Çevrildi)`;
+            
+            if (foundData.thumbnail) {
+                document.getElementById('wiki-img').src = foundData.thumbnail.source;
+                document.getElementById('wiki-img').style.display = 'block';
+            } else {
+                document.getElementById('wiki-img').style.display = 'none';
+            }
+            document.getElementById('wiki-link').href = foundData.content_urls.desktop.page;
+            document.getElementById('wiki-link').style.display = 'inline-block';
+        }
+    }
+
+    select.onchange = (e) => {
+        const item = diseaseData.find(d => d.name === e.target.value);
+        if (item) { map.flyTo([item.lat, item.lng], 5); showDetails(item); }
+    };
+</script>
+</body>
+</html>
+    
+  </body>
+  
+</html>
